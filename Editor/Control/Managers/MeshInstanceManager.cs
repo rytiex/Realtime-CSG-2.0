@@ -1063,12 +1063,15 @@ namespace InternalRealtimeCSG
             return !instance.hasUV2 && instance.renderSurfaceType == RenderSurfaceType.Normal;
         }
 
+        // a flat mesh (one zero axis) still needs a collider, only a line or point has no surface
         private static bool AreBoundsEmpty(GeneratedMeshInstance instance)
         {
-            return
-                Mathf.Abs(instance.sharedMesh.bounds.size.x) <= MathConstants.EQUALITY_EPSILON
-             || Mathf.Abs(instance.sharedMesh.bounds.size.y) <= MathConstants.EQUALITY_EPSILON
-             || Mathf.Abs(instance.sharedMesh.bounds.size.z) <= MathConstants.EQUALITY_EPSILON;
+            Vector3 size = instance.sharedMesh.bounds.size;
+            int emptyAxes = 0;
+            if(Mathf.Abs(size.x) <= MathConstants.EQUALITY_EPSILON) emptyAxes++;
+            if(Mathf.Abs(size.y) <= MathConstants.EQUALITY_EPSILON) emptyAxes++;
+            if(Mathf.Abs(size.z) <= MathConstants.EQUALITY_EPSILON) emptyAxes++;
+            return emptyAxes >= 2;
         }
 
         private static bool NeedCollider(RenderSurfaceType surfaceType)
