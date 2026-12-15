@@ -39,8 +39,6 @@ namespace RealtimeCSG
                 return;
             }
 
-            CSGKeysPreferenceWindow.ReadKeys();
-
             _initialized = true;
 
             CSGSceneManagerRedirector.Interface = new CSGSceneManagerInstance();
@@ -244,6 +242,11 @@ namespace RealtimeCSG
             }
 
             UpdateOnSceneChange();
+
+            if (CSGSettings.SyncronizeGrids)
+            {
+                CSGSettings.SyncronizeGrid();
+            }
 
             try
             {

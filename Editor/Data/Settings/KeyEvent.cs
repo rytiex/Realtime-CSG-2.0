@@ -1,6 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using UnityEditor;
+using UnityEditor.ShortcutManagement;
 using UnityEngine;
 
 namespace RealtimeCSG
@@ -89,59 +92,54 @@ namespace RealtimeCSG
 
     internal class KeyEvent
     {
-        public KeyEvent(KeyCode code)
+        public KeyEvent(string shortcutId, [AllowNull] Keys.IConsumableShortcutContext context, bool hold = false, [AllowNull] params KeyCodeWithModifier[] forcedKeys)
         {
-            keys        = new[] { new KeyCodeWithModifier(code) };
-            defaultKeys = keys;
+            this.context = context;
+            this.hold = hold;
+            this.shortcutId = shortcutId;
+            this.forcedKeys = forcedKeys ?? Array.Empty<KeyCodeWithModifier>();
+            ShortcutManager.instance.shortcutBindingChanged += (arg) => ReloadShortcut();
+            ReloadShortcut();
         }
 
-        public KeyEvent(KeyCode code, bool hold)
+        private void ReloadShortcut()
         {
-            keys        = new[] { new KeyCodeWithModifier(code, EventModifiers.None, hold) };
-            defaultKeys = keys;
-        }
-
-        public KeyEvent(KeyCode code, EventModifiers modifier)
-        {
-            keys        = new[] { new KeyCodeWithModifier(code, modifier) };
-            defaultKeys = keys;
-        }
-
-        public KeyEvent(KeyCode code, EventModifiers modifier, bool hold)
-        {
-            keys        = new[] { new KeyCodeWithModifier(code, modifier, hold) };
-            defaultKeys = keys;
-        }
-
-        public KeyEvent(params KeyCode[] keyCodes)
-        {
-            keys = new KeyCodeWithModifier[keyCodes.Length];
-
-            for(int i = 0; i < keyCodes.Length; i++)
+            var agg = new List<KeyCodeWithModifier>(forcedKeys);
+            if (shortcutId != null)
             {
-                keys[i] = new KeyCodeWithModifier(keyCodes[i]);
+                foreach (var seq in ShortcutManager.instance.GetShortcutBinding(shortcutId).keyCombinationSequence)
+                {
+                    var modifiers = EventModifiers.None;
+                    if ((seq.modifiers & ShortcutModifiers.Alt) != 0)
+                        modifiers |= EventModifiers.Alt;
+                    if ((seq.modifiers & ShortcutModifiers.Action) != 0)
+                        modifiers |= EventModifiers.Control | EventModifiers.Command;
+                    if ((seq.modifiers & ShortcutModifiers.Control) != 0)
+                        modifiers |= EventModifiers.Control;
+                    if ((seq.modifiers & ShortcutModifiers.Shift) != 0)
+                        modifiers |= EventModifiers.Shift;
+
+                    agg.Add(new KeyCodeWithModifier(seq.keyCode, modifiers, hold));
+                }
             }
 
-            defaultKeys = keys;
+            keys = agg.ToArray();
         }
 
-        public KeyEvent(params KeyCodeWithModifier[] keys)
-        {
-            this.keys   = keys;
-            defaultKeys = keys;
-        }
-
-        public readonly KeyCodeWithModifier[] defaultKeys;
-        public KeyCodeWithModifier[] keys;
+        [AllowNull, MaybeNull] private readonly Keys.IConsumableShortcutContext context;
+        private readonly bool hold;
+        [AllowNull, MaybeNull] private readonly string shortcutId;
+        private KeyCodeWithModifier[] forcedKeys;
+        private KeyCodeWithModifier[] keys = Array.Empty<KeyCodeWithModifier>();
 
         public bool IsEmpty()
         {
-            return keys == null || keys.Length == 0;
+            return keys.Length == 0;
         }
 
-        public bool IsKeyPressed()
+        public bool IsKeyPressed(bool consume = true)
         {
-            if(!CSGSettings.EnableRealtimeCSG)
+            if(context is not null && !context.CanRaiseEvent)
             {
                 return false;
             }
@@ -150,6 +148,8 @@ namespace RealtimeCSG
             {
                 if(keys[i].IsKeyPressed())
                 {
+                    if (consume)
+                        context?.Consume();
                     return true;
                 }
             }
@@ -234,15 +234,5 @@ namespace RealtimeCSG
               , var _                  => ObjectNames.NicifyVariableName(code.ToString())
             };
         }
-    }
-
-    internal class KeyDescription : Attribute
-    {
-        public KeyDescription(string name)
-        {
-            this.name = name;
-        }
-
-        public readonly string name;
     }
 }
