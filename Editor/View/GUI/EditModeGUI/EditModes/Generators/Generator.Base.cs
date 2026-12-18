@@ -292,6 +292,7 @@ namespace RealtimeCSG
 
             transform.rotation = rotation;
             transform.position = brushPosition;
+            transform.localPosition = GridUtility.CleanPosition(transform.localPosition);
         }
 
         protected void UpdateBrushPosition()
